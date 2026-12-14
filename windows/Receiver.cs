@@ -47,8 +47,13 @@ namespace Antenna {
         internal static readonly string Root = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Antenna");
         internal static readonly string Firmware = Path.Combine(Root, "firmware");
-        internal static readonly string Stations = Path.Combine(Root, "Canali.tsv");
-        internal static readonly string Stars = Path.Combine(Root, "Preferiti.txt");
+        // Reuse earlier versions' files so upgrades retain channels and favorites.
+        static string UserFile(string name, string oldName) {
+            var legacy = Path.Combine(Root, oldName);
+            return File.Exists(legacy) ? legacy : Path.Combine(Root, name);
+        }
+        internal static readonly string Stations = UserFile("Channels.tsv", "Canali.tsv");
+        internal static readonly string Stars = UserFile("Favorites.txt", "Preferiti.txt");
         const string BaseUrl = "https://raw.githubusercontent.com/LibreELEC/dvb-firmware/" +
             "90261ae2934329f6ca84dd6c72d10d0777bf4b0e/firmware/";
         static readonly Dictionary<string,string> Images = new Dictionary<string,string> {
@@ -75,7 +80,7 @@ namespace Antenna {
                     var tmp = path + "." + Guid.NewGuid() + ".part";
                     try {
                         await client.DownloadFileTaskAsync(new Uri(BaseUrl + pair.Key), tmp);
-                        if (!Valid(tmp, pair.Value)) throw new InvalidDataException("SHA-256 errato per " + pair.Key);
+                        if (!Valid(tmp, pair.Value)) throw new InvalidDataException("SHA-256 mismatch for " + pair.Key);
                         Replace(tmp, path);
                     } finally { File.Delete(tmp); }
                 }

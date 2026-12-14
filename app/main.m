@@ -46,6 +46,7 @@ static NSButton *button(NSView *parent, NSRect f, NSString *icon, NSString *hint
     return b;
 }
 static NSString *const libraryName = @"Antenna";
+static const int tunerNoSignal = 3; // Exit status from driver/tuner.c
 static NSString *channelFile(void) {
     NSURL *dir = [[[NSFileManager defaultManager]
                       URLsForDirectory:NSApplicationSupportDirectory
@@ -54,7 +55,10 @@ static NSString *channelFile(void) {
                              withIntermediateDirectories:YES
                                               attributes:nil
                                                    error:nil];
-    return [[dir URLByAppendingPathComponent:@"Canali.tsv"] path];
+    // Keep using the existing list on upgrades.
+    NSString *legacy = [dir URLByAppendingPathComponent:@"Canali.tsv"].path;
+    return [NSFileManager.defaultManager fileExistsAtPath:legacy] ? legacy
+        : [dir URLByAppendingPathComponent:@"Channels.tsv"].path;
 }
 @interface Channel : NSObject
 @property(copy) NSString *name, *key, *number;
@@ -136,26 +140,26 @@ static NSArray<Channel *> *channels(NSString *text) {
     NSMenu *appMenu = [NSMenu new];
     [bar addItem:[NSMenuItem new]];
     bar.itemArray.lastObject.submenu = appMenu;
-    [appMenu addItemWithTitle:@"Informazioni su Antenna"
+    [appMenu addItemWithTitle:@"About Antenna"
                        action:@selector(orderFrontStandardAboutPanel:)
                 keyEquivalent:@""];
     [appMenu addItem:NSMenuItem.separatorItem];
-    [appMenu addItemWithTitle:@"Nascondi Antenna" action:@selector(hide:) keyEquivalent:@"h"];
-    [appMenu addItemWithTitle:@"Esci da Antenna" action:@selector(terminate:) keyEquivalent:@"q"];
-    NSMenu *edit = [[NSMenu alloc] initWithTitle:@"Modifica"];
+    [appMenu addItemWithTitle:@"Hide Antenna" action:@selector(hide:) keyEquivalent:@"h"];
+    [appMenu addItemWithTitle:@"Quit Antenna" action:@selector(terminate:) keyEquivalent:@"q"];
+    NSMenu *edit = [[NSMenu alloc] initWithTitle:@"Edit"];
     [bar addItem:[NSMenuItem new]];
     bar.itemArray.lastObject.submenu = edit;
-    [edit addItemWithTitle:@"Copia" action:@selector(copy:) keyEquivalent:@"c"];
-    [edit addItemWithTitle:@"Incolla" action:@selector(paste:) keyEquivalent:@"v"];
-    [edit addItemWithTitle:@"Seleziona tutto" action:@selector(selectAll:) keyEquivalent:@"a"];
+    [edit addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+    [edit addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
+    [edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
     NSMenu *tv = [[NSMenu alloc] initWithTitle:@"TV"];
     [bar addItem:[NSMenuItem new]];
     bar.itemArray.lastObject.submenu = tv;
     for (NSArray *item in @[
-             @[ @"Cerca canale", @"find:", @"f" ], @[ @"Canale precedente", @"previous:", @"[" ],
-             @[ @"Canale successivo", @"following:", @"]" ], @[ @"Preferito", @"favorite:", @"d" ],
-             @[ @"Attiva o disattiva audio", @"mute:", @"m" ], @[ @"Schermo intero", @"fullscreen:", @"\r" ],
-             @[ @"Interrompi", @"halt:", @"." ]
+             @[ @"Find Channel", @"find:", @"f" ], @[ @"Previous Channel", @"previous:", @"[" ],
+             @[ @"Next Channel", @"following:", @"]" ], @[ @"Toggle Favorite", @"favorite:", @"d" ],
+             @[ @"Mute or Unmute", @"mute:", @"m" ], @[ @"Full Screen", @"fullscreen:", @"\r" ],
+             @[ @"Stop", @"halt:", @"." ]
          ]) {
         [tv addItemWithTitle:item[0] action:NSSelectorFromString(item[1]) keyEquivalent:item[2]].target =
             self;
@@ -169,7 +173,7 @@ static NSArray<Channel *> *channels(NSString *text) {
                                                 NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
                                         backing:NSBackingStoreBuffered
                                           defer:NO];
-    win.title = @"Antenna";
+    win.title = @"Antenna — Pinnacle PCTV Hybrid Pro 330e";
     win.delegate = self;
     win.minSize = NSMakeSize(900, 540);
     win.backgroundColor = rgb(0x121a26);
@@ -186,11 +190,11 @@ static NSArray<Channel *> *channels(NSString *text) {
     label(side, NSMakeRect(58, 607, 174, 34), @"Antenna", 24, NSFontWeightBold, NSColor.whiteColor)
         .autoresizingMask = NSViewMinYMargin;
     search = [[NSSearchField alloc] initWithFrame:NSMakeRect(16, 563, 246, 30)];
-    search.placeholderString = @"Nome o numero";
+    search.placeholderString = @"Channel name or number";
     search.delegate = self;
     search.autoresizingMask = NSViewMinYMargin;
     [side addSubview:search];
-    segments = [NSSegmentedControl segmentedControlWithLabels:@[ @"Tutti", @"Preferiti" ]
+    segments = [NSSegmentedControl segmentedControlWithLabels:@[ @"All", @"Favorites" ]
                                                  trackingMode:NSSegmentSwitchTrackingSelectOne
                                                        target:self
                                                        action:@selector(filter:)];
@@ -224,7 +228,7 @@ static NSArray<Channel *> *channels(NSString *text) {
     empty.maximumNumberOfLines = 3;
     empty.lineBreakMode = NSLineBreakByWordWrapping;
     count = label(side, NSMakeRect(20, 54, 242, 20), @"", 12, NSFontWeightMedium, muted());
-    scan = [NSButton buttonWithTitle:@"Sintonizza canali"
+    scan = [NSButton buttonWithTitle:@"Scan for Channels"
                                image:symbol(@"arrow.triangle.2.circlepath", 13)
                               target:self
                               action:@selector(startScan:)];
@@ -248,29 +252,29 @@ static NSArray<Channel *> *channels(NSString *text) {
     progress.maxValue = 36;
     progress.hidden = YES;
     [placeholder addSubview:progress];
-    go = [NSButton buttonWithTitle:@"Guarda" target:self action:@selector(resume:)];
+    go = [NSButton buttonWithTitle:@"Watch" target:self action:@selector(resume:)];
     go.controlSize = NSControlSizeLarge;
     go.bezelStyle = NSBezelStyleRounded;
     go.bezelColor = rgb(0x117d70);
     [placeholder addSubview:go];
     controls = panel(root, NSMakeRect(278, 0, 852, 84), 0x101924);
-    playing = label(controls, NSMakeRect(22, 39, 360, 27), @"TV digitale", 19, NSFontWeightSemibold,
+    playing = label(controls, NSMakeRect(22, 39, 360, 27), @"Digital TV", 19, NSFontWeightSemibold,
                     NSColor.whiteColor);
     details = label(controls, NSMakeRect(22, 17, 330, 19), @"Pinnacle PCTV 330e   ·   DVB-T", 12,
                     NSFontWeightRegular, muted());
     status = label(controls, NSZeroRect, @"", 11, NSFontWeightBold, accent());
     status.alignment = NSTextAlignmentRight;
-    star = button(controls, NSZeroRect, @"star", @"Preferito  ⌘D", self, @selector(favorite:));
+    star = button(controls, NSZeroRect, @"star", @"Toggle Favorite  ⌘D", self, @selector(favorite:));
     prev =
-        button(controls, NSZeroRect, @"backward.end.fill", @"Canale precedente", self, @selector(previous:));
-    stop = button(controls, NSZeroRect, @"stop.fill", @"Interrompi", self, @selector(halt:));
+        button(controls, NSZeroRect, @"backward.end.fill", @"Previous Channel", self, @selector(previous:));
+    stop = button(controls, NSZeroRect, @"stop.fill", @"Stop", self, @selector(halt:));
     next =
-        button(controls, NSZeroRect, @"forward.end.fill", @"Canale successivo", self, @selector(following:));
-    audio = button(controls, NSZeroRect, @"speaker.wave.2.fill", @"Disattiva o attiva l’audio", self,
+        button(controls, NSZeroRect, @"forward.end.fill", @"Next Channel", self, @selector(following:));
+    audio = button(controls, NSZeroRect, @"speaker.wave.2.fill", @"Mute or unmute", self,
                    @selector(mute:));
     volume = [NSSlider sliderWithValue:55 minValue:0 maxValue:100 target:self action:@selector(level:)];
     [controls addSubview:volume];
-    full = button(controls, NSZeroRect, @"arrow.up.left.and.arrow.down.right", @"Schermo intero  ⌘↩", self,
+    full = button(controls, NSZeroRect, @"arrow.up.left.and.arrow.down.right", @"Full Screen  ⌘↩", self,
                   @selector(fullscreen:));
     [self layout];
     [win makeKeyAndOrderFront:nil];
@@ -342,12 +346,12 @@ static NSArray<Channel *> *channels(NSString *text) {
     [list reloadData];
     if (shown.count && (sender || q.length))
         [list scrollRowToVisible:0];
-    count.stringValue = shown.count == 1 ? @"1 servizio disponibile"
-                                         : fmt(@"%lu servizi disponibili", (unsigned long)shown.count);
+    count.stringValue = shown.count == 1 ? @"1 channel available"
+                                         : fmt(@"%lu channels available", (unsigned long)shown.count);
     empty.hidden = shown.count > 0;
-    empty.stringValue = q.length                   ? @"Nessun risultato"
-                        : segments.selectedSegment ? @"Premi la stella per aggiungere un canale ai preferiti."
-                                                   : @"Avvia la sintonizzazione per cercare i canali.";
+    empty.stringValue = q.length                   ? @"No matching channels"
+                        : segments.selectedSegment ? @"Click the star to add a channel to your favorites."
+                                                   : @"Scan to find TV and radio channels.";
 }
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)t {
     return shown.count;
@@ -418,13 +422,13 @@ static NSArray<Channel *> *channels(NSString *text) {
     star.contentTintColor = accent();
     stop.enabled = busy;
     prev.enabled = next.enabled = !scanning && all.count > 0;
-    scan.title = scanning ? @"Annulla ricerca" : @"Sintonizza canali";
+    scan.title = scanning ? @"Cancel Scan" : @"Scan for Channels";
     progress.hidden = !scanning;
     go.hidden = busy;
     if (!busy)
-        go.title = selected ? fmt(@"Guarda %@", selected.name.length <= 19 ? selected.name : @"la diretta")
-                            : @"Sintonizza canali";
-    playing.stringValue = scanning ? @"Sintonizzazione" : selected ? selected.name : @"TV digitale";
+        go.title = selected ? fmt(@"Watch %@", selected.name.length <= 19 ? selected.name : @"Live TV")
+                            : @"Scan for Channels";
+    playing.stringValue = scanning ? @"Scanning" : selected ? selected.name : @"Digital TV";
     details.stringValue = selected && !scanning ? fmt(@"%@   ·   %.1f MHz   ·   DVB-T", selected.number,
                                                       selected.frequencies[attempt].intValue / 1000.)
                                                 : @"Pinnacle PCTV 330e   ·   DVB-T";
@@ -436,9 +440,9 @@ static NSArray<Channel *> *channels(NSString *text) {
     placeholder.hidden = NO;
 }
 - (void)home {
-    [self message:all.count ? @"Scegli un canale" : @"Trova i tuoi canali"
-             text:all.count ? @"Seleziona un nome nell’elenco per avviare la diretta."
-                            : @"Collega l’antenna alla PCTV 330e e avvia la ricerca."
+    [self message:all.count ? @"Choose a channel" : @"Find your channels"
+             text:all.count ? @"Select a channel in the list to start watching or listening."
+                            : @"Connect your antenna and Pinnacle PCTV Hybrid Pro 330e, then start a scan."
              icon:@"tv"];
     status.stringValue = @"";
     [self update];
@@ -493,13 +497,13 @@ static NSArray<Channel *> *channels(NSString *text) {
 }
 - (void)problem:(NSString *)msg {
     if (testing)
-        NSLog(@"Errore %@", msg);
+        NSLog(@"Error %@", msg);
     [self shutdown];
     [self update];
     status.stringValue = @"";
     if (cinema)
         [self fullscreen:nil];
-    [self message:@"Diretta non disponibile" text:msg icon:@"exclamationmark.triangle"];
+    [self message:@"Live TV unavailable" text:msg icon:@"exclamationmark.triangle"];
 }
 - (void)prepare:(dispatch_block_t)ready {
     if (preparing || quitting) return;
@@ -507,24 +511,24 @@ static NSArray<Channel *> *channels(NSString *text) {
     BOOL downloadNeeded = !installed(root);
     if (downloadNeeded) {
         NSAlert *prompt = [NSAlert new];
-        prompt.messageText = @"Scaricare i componenti per la TV?";
-        prompt.informativeText = @"Antenna scaricherà i firmware della PCTV da LibreELEC su GitHub e il lettore VLC da VideoLAN (fino a 65 MB). Dopo la verifica potrai guardare la TV anche offline.";
-        [prompt addButtonWithTitle:@"Scarica e continua"];
-        [prompt addButtonWithTitle:@"Annulla"];
+        prompt.messageText = @"Download the TV components?";
+        prompt.informativeText = @"Antenna will download firmware for the Pinnacle PCTV Hybrid Pro 330e from LibreELEC on GitHub and VLC components from VideoLAN (up to 65 MB). Once Antenna verifies the files, you can watch TV offline.";
+        [prompt addButtonWithTitle:@"Download and Continue"];
+        [prompt addButtonWithTitle:@"Cancel"];
         if ([prompt runModal] != NSAlertFirstButtonReturn) return;
     }
     preparing = YES;
     go.enabled = scan.enabled = NO;
-    [self message:@"Configurazione di Antenna"
-             text:downloadNeeded ? @"Download e verifica dei componenti in corso…"
-                                 : @"Preparazione del lettore video…"
+    [self message:@"Setting up Antenna"
+             text:downloadNeeded ? @"Downloading and verifying components…"
+                                 : @"Preparing the video player…"
              icon:downloadNeeded ? @"arrow.down.circle" : @"tv"];
     BOOL silent = testing && !getenv("ANTENNA_AUDIO_TEST");
     dispatch_async(teardown, ^{
         NSString *error = downloadNeeded ? installComponents(root) : nil;
         if (downloadNeeded && !error) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                self->descriptionLine.stringValue = @"Primo avvio di VLC in corso. Può richiedere qualche minuto.";
+                self->descriptionLine.stringValue = @"Starting VLC for the first time. This may take a few minutes.";
             });
         }
         libvlc_instance_t *instance = error ? NULL : openPlayer(root, silent);
@@ -536,8 +540,8 @@ static NSArray<Channel *> *channels(NSString *text) {
             self->preparing = NO;
             self->go.enabled = self->scan.enabled = YES;
             if (!instance) {
-                [self message:@"Configurazione interrotta"
-                         text:error ?: @"Impossibile inizializzare VLC."
+                [self message:@"Setup failed"
+                         text:error ?: @"Could not start VLC."
                          icon:@"exclamationmark.triangle"];
                 return;
             }
@@ -582,8 +586,8 @@ static NSArray<Channel *> *channels(NSString *text) {
     [self update];
     [list reloadData];
     status.stringValue = @"";
-    [self message:isScan ? @"Ricerca canali" : selected.name
-             text:@"Avvio del ricevitore USB…"
+    [self message:isScan ? @"Scanning for channels" : selected.name
+             text:@"Starting the USB tuner…"
              icon:isScan ? @"antenna.radiowaves.left.and.right" : @"tv"];
     NSInteger token = epoch;
     dispatch_async(teardown, ^{
@@ -648,7 +652,7 @@ static NSArray<Channel *> *channels(NSString *text) {
     [screen addSubview:placeholder positioned:NSWindowAbove relativeTo:video];
     media = api.libvlc_media_new_fd(vlc, stream.fileDescriptor);
     if (!media) {
-        [self problem:@"Impossibile aprire il flusso video."];
+        [self problem:@"Could not open the video stream."];
         return;
     }
     api.libvlc_media_add_option(media, ":demux=ts");
@@ -656,18 +660,19 @@ static NSArray<Channel *> *channels(NSString *text) {
     api.libvlc_media_add_option(media, fmt(@":program=%d", selected.sid).UTF8String);
     player = api.libvlc_media_player_new_from_media(media);
     if (!player) {
-        [self problem:@"Errore del lettore video."];
+        [self problem:@"Could not create the video player."];
         return;
     }
     api.libvlc_media_player_set_nsobject(player, (__bridge void *)video);
     [self level:nil];
     if (api.libvlc_media_player_play(player) < 0)
-        [self problem:@"Impossibile riprodurre questo canale."];
+        [self problem:@"Could not play this channel."];
 }
 - (void)read:(NSString *)line {
-    if ([line hasPrefix:@"ERRORE "])
-        errorText =
-            [[line substringFromIndex:7] stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet];
+    NSString *prefix = @"ERROR ";
+    if ([line hasPrefix:prefix])
+        errorText = [[line substringFromIndex:prefix.length]
+            stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet];
     if ([line hasPrefix:@"CH\t"] && scanning) {
         [scanData appendString:line];
         scanCount++;
@@ -676,9 +681,9 @@ static NSArray<Channel *> *channels(NSString *text) {
     if (scanning && sscanf(line.UTF8String, "SCAN %d %d", &step, &f) == 2) {
         progress.doubleValue = step - 1;
         descriptionLine.stringValue =
-            fmt(@"%.1f MHz   ·   Frequenza %d di 36   ·   %d servizi rilevati", f / 1000., step, scanCount);
+            fmt(@"%.1f MHz   ·   Frequency %d of 36   ·   Found %d", f / 1000., step, scanCount);
     } else if (!scanning && [line hasPrefix:@"FREQ "])
-        descriptionLine.stringValue = @"In attesa della diretta…";
+        descriptionLine.stringValue = @"Waiting for the broadcast…";
 }
 - (void)finished:(int)code {
     if (scanning) {
@@ -686,10 +691,9 @@ static NSArray<Channel *> *channels(NSString *text) {
         [self shutdown];
         if (code || !result.count) {
             [self home];
-            [self message:@"Ricerca non riuscita"
+            [self message:@"Scan failed"
                      text:errorText
-                              ?: @"Nessun servizio ricevuto. Controlla l’antenna. L’elenco precedente è "
-                                 @"stato conservato."
+                              ?: @"No channels found. Check your antenna. Your previous list is unchanged."
                      icon:@"antenna.radiowaves.left.and.right.slash"];
             return;
         }
@@ -702,15 +706,15 @@ static NSArray<Channel *> *channels(NSString *text) {
         segments.selectedSegment = 0;
         [self filter:self];
         [self home];
-        [self message:fmt(@"%lu servizi trovati", (unsigned long)all.count)
-                 text:err ? @"Elenco disponibile solo per questa sessione."
-                          : @"Elenco salvato. Seleziona un canale per guardare la TV."
+        [self message:all.count == 1 ? @"1 channel found" : fmt(@"%lu channels found", (unsigned long)all.count)
+                 text:err ? @"Could not save this list. It will be available until you quit."
+                          : @"Channel list saved. Select a channel to start watching or listening."
                  icon:@"checkmark.circle"];
-    } else if (attempt + 1 < selected.frequencies.count && [errorText hasPrefix:@"Segnale assente"]) {
+    } else if (attempt + 1 < selected.frequencies.count && code == tunerNoSignal) {
         attempt++;
         [self begin:NO];
     } else
-        [self problem:errorText ?: @"Il flusso si è interrotto. Verifica la connessione USB e riprova."];
+        [self problem:errorText ?: @"The stream stopped. Check the USB connection and try again."];
 }
 - (void)tick:(NSTimer *)timer {
     if (!player || !media)
@@ -720,17 +724,17 @@ static NSArray<Channel *> *channels(NSString *text) {
     seconds++;
     int decoded = selected.tv ? st.i_displayed_pictures : st.i_decoded_audio;
     if (testing)
-        NSLog(@"%@ | %d s | video %d audio %d mostrati %d riprodotti %d traccia %d", selected.name, seconds,
+        NSLog(@"%@ | %d s | video %d audio %d displayed %d played %d track %d", selected.name, seconds,
               st.i_decoded_video, st.i_decoded_audio, st.i_displayed_pictures, st.i_played_abuffers,
               api.libvlc_video_get_track(player));
     if (decoded > frames) {
         if (!frames) {
             [self level:nil];
-            status.stringValue = @"●  DIRETTA";
+            status.stringValue = @"●  LIVE";
             if (selected.tv)
                 placeholder.hidden = YES;
             else
-                [self message:selected.name text:@"Radio in diretta" icon:@"radio"];
+                [self message:selected.name text:@"Live radio" icon:@"radio"];
         }
         stalled = 0;
         frames = decoded;
@@ -739,8 +743,7 @@ static NSArray<Channel *> *channels(NSString *text) {
             attempt++;
             [self begin:NO];
         } else
-            [self problem:@"Il canale non sta trasmettendo un flusso riproducibile. Riprova o scegli un "
-                          @"altro canale."];
+            [self problem:@"This channel is unavailable. Try again or choose another channel."];
     }
 }
 - (void)applicationDidFinishLaunching:(NSNotification *)n {
@@ -771,7 +774,7 @@ static NSArray<Channel *> *channels(NSString *text) {
     if (testing) mutedAudio = YES;
     [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
     if (testing) {
-        NSLog(@"Servizi %lu", (unsigned long)all.count);
+        NSLog(@"Channels %lu", (unsigned long)all.count);
         for (Channel *ch in all)
             if (ch.lcn == 1) {
                 [self play:ch];

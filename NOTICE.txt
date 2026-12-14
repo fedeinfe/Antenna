@@ -1,33 +1,36 @@
-Antenna per Windows e macOS • Pinnacle PCTV Hybrid Pro 330e
+Antenna for macOS and Windows • Pinnacle PCTV Hybrid Pro 330e (USB 2304:0226)
 
-Codice dell'app e backend USB rilasciati sotto GNU GPL versione 2.
-Il codice del demodulatore Micronas in driver/drxd* proviene da Linux v6.12,
-Copyright (C) 2003-2007 Micronas. Sono stati adattati gli include e le
-operazioni DVB per lo spazio utente, la gestione degli errori del tuner
-e il rilascio del microcodice.
+Antenna is an independent project for this specific Pinnacle USB tuner.
+Other models and brands are unsupported.
+
+The application and USB backend are released under GNU GPL version 2 only.
+The Micronas demodulator code in driver/drxd* comes from Linux v6.12,
+Copyright (C) 2003-2007 Micronas. Changes adapt the includes and DVB
+operations for user space, handle tuner errors and release microcode.
 https://github.com/torvalds/linux/tree/v6.12/drivers/media/dvb-frontends
 
-Sequenze USB e comandi di sintonia basati sui driver Linux em28xx e xc2028.
-Vedere i file originali per i crediti degli autori, tra cui Mauro Carvalho
-Chehab, Michel Ludwig e il gruppo di sviluppo Linux Media.
+USB sequences and tuning commands are based on the Linux em28xx and xc2028
+drivers. See the original files for author credits, including Mauro Carvalho
+Chehab, Michel Ludwig and the Linux Media development team.
 https://github.com/torvalds/linux/tree/master/drivers/media/usb/em28xx
 https://github.com/torvalds/linux/blob/v6.12/drivers/media/tuners/xc2028.c
 
-libusb 1.0.29, LGPL-2.1 o successiva. Il sorgente e gli script di compilazione
-sono disponibili su https://github.com/libusb/libusb/releases/tag/v1.0.29
-L'archivio Windows contiene la DLL di libusb, il relativo archivio dei
-sorgenti e la licenza LGPL. La DLL è sostituibile.
-Su macOS libusb è collegata staticamente. I sorgenti di libusb e la licenza
-sono nella cartella Contents/Resources. Per ricompilare il ricevitore con
-una versione modificata, vedere bootstrap.sh e Makefile nei sorgenti di
-Antenna disponibili su https://github.com/fedeinfe/Antenna/releases
-libVLC e moduli VLC 3 di VideoLAN e rispettivi autori, installati a parte
-su Windows e scaricati al primo utilizzo su macOS.
+libusb 1.0.29 is licensed under LGPL 2.1 or later. Source and build scripts
+are available at https://github.com/libusb/libusb/releases/tag/v1.0.29
+The Windows package includes the replaceable libusb DLL, its source archive
+and the LGPL license. The macOS tuner links libusb statically. Its source
+archive and license are in Contents/Resources. To rebuild with a modified
+libusb, see bootstrap.sh and Makefile in the Antenna source distribution.
+https://github.com/fedeinfe/Antenna/releases
+
+libVLC and VLC 3 modules are provided by VideoLAN and their respective
+authors. They are installed separately on Windows and downloaded on first
+use on macOS.
 https://www.videolan.org/vlc/download-sources.html
 https://download.videolan.org/pub/videolan/vlc/3.0.24/
 
-Firmware binari XC3028 v2.7 e DRXD A2/B1 ottenuti dal repository
+XC3028 v2.7 and DRXD A2/B1 firmware binaries are obtained from
 https://github.com/LibreELEC/dvb-firmware/tree/90261ae2934329f6ca84dd6c72d10d0777bf4b0e/firmware
-I diritti dei firmware restano ai rispettivi titolari. La licenza del
-codice non concede diritti di ridistribuzione sui firmware. I file .fw non sono
-inclusi nel repository o nei pacchetti Windows e macOS.
+All firmware rights remain with their respective owners. The Antenna source
+license grants no rights to redistribute firmware. The repository and the
+Windows and macOS packages exclude the .fw files.

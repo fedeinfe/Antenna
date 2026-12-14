@@ -19,7 +19,7 @@ static double now(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9; 
 static bool stop_requested(void) { return false; }
 #endif
 static void fail(const char *msg) {
-    fprintf(stderr, "ERRORE %s\n", msg);
+    fprintf(stderr, "ERROR %s\n", msg);
     exit(1);
 }
 int request_firmware(const struct firmware **out, const char *name, struct device *d) {
@@ -33,7 +33,7 @@ static void ctrl(int read, int request, int index, u8 *buf, int n) {
     int rc = libusb_control_transfer(usb, read ? 0xc0 : 0x40, request, 0, index, buf, n, 1000);
     if (rc != n) {
         fprintf(stderr, "USB %d/%02x: %s (%d)\n", request, index, libusb_error_name(rc), rc);
-        fail("Connessione USB interrotta. Ricollega la chiavetta e riprova.");
+        fail("USB connection lost. Reconnect the tuner and try again.");
     }
 }
 static int reg(int index) {
@@ -54,7 +54,7 @@ int i2c_transfer(struct i2c_adapter *a, struct i2c_msg *m, int n) {
             s = reg(5);
         }
         if (s) {
-            fprintf(stderr, "I2C %02x, stato %02x\n", m->addr, s);
+            fprintf(stderr, "I2C %02x, status %02x\n", m->addr, s);
             return -1;
         }
     }
@@ -75,7 +75,7 @@ static void reset_xc(void) {
 static void xc(u8 *data, int n) {
     struct i2c_msg msg = {0x61, 0, n, data};
     if (i2c_transfer(NULL, &msg, 1) < 0)
-        fail("Il sintonizzatore non risponde. Ricollega la PCTV.");
+        fail("The tuner is not responding. Reconnect the PCTV 330e.");
 }
 static int xc_read(u8 r) {
     u8 cmd[] = {0, r}, data[2];
@@ -120,7 +120,7 @@ static void xc_load(int kind) {
                 continue;
             }
             if (n > end - p)
-                fail("Blocco XC3028 non valido.");
+                fail("Invalid XC3028 firmware block.");
             u8 buf[64];
             buf[0] = *p++;
             n--;
@@ -134,7 +134,7 @@ static void xc_load(int kind) {
         }
         return;
     }
-    fail("Firmware XC3028 mancante.");
+    fail("Missing XC3028 firmware.");
 }
 static int tune(FE *fe) {
     static int loaded;
@@ -146,7 +146,7 @@ static int tune(FE *fe) {
         int v = xc_read(4), model = xc_read(8);
         fprintf(stderr, "Xceive %d fw %04x\n", model, v);
         if ((v & 255) != 0x27)
-            fail("Impossibile avviare il firmware XC3028.");
+            fail("Could not start the XC3028 firmware.");
         loaded = bw;
     }
     unsigned div = (fe->dtv_property_cache.frequency - 2750000 + 7812) / 15625;
@@ -165,21 +165,21 @@ static void close_usb(void) {
 }
 static FE *setup(void) {
     if (libusb_init(NULL))
-        fail("USB non disponibile.");
+        fail("USB is unavailable.");
     usb = libusb_open_device_with_vid_pid(NULL, 0x2304, 0x0226);
     if (!usb) {
 #ifdef _WIN32
-        fail("PCTV 330e non accessibile. Controlla la connessione USB e il driver WinUSB (2304:0226).");
+        fail("Cannot access the Pinnacle PCTV Hybrid Pro 330e. Check USB ID 2304:0226 and the WinUSB driver.");
 #else
-        fail("Collega la Pinnacle PCTV 330e al Mac e autorizza l’accesso USB.");
+        fail("Connect the Pinnacle PCTV Hybrid Pro 330e (USB 2304:0226) and allow USB access.");
 #endif
     }
     if (libusb_claim_interface(usb, 0))
-        fail("PCTV occupata. Chiudi le altre app TV e riprova.");
+        fail("The PCTV 330e is busy. Close other TV apps and try again.");
     atexit(close_usb);
     struct libusb_config_descriptor *cfg;
     if (libusb_get_active_config_descriptor(libusb_get_device(usb), &cfg))
-        fail("Configurazione USB non leggibile.");
+        fail("Could not read the USB configuration.");
     const struct libusb_interface *it = cfg->interface;
     for (int i = 0; i < it->num_altsetting; i++) {
         const struct libusb_interface_descriptor *a = &it->altsetting[i];
@@ -196,7 +196,7 @@ static FE *setup(void) {
     fprintf(stderr, "em28xx chip %02x, alt %d, packet %d, GPIO %02x/%02x\n", reg(10), alt, packet, reg(8),
             reg(4));
     if (!packet || libusb_set_interface_alt_setting(usb, 0, alt))
-        fail("Banda USB insufficiente. Prova un’altra porta.");
+        fail("Insufficient USB bandwidth. Try another port.");
     wr(15, 0x27);
     wr(6, 0x40);
     msleep(50);
@@ -214,7 +214,7 @@ static FE *setup(void) {
                                        .disable_i2c_gate_ctrl = 1};
     FE *fe = drxd_attach(&config, NULL, NULL, NULL);
     if (!fe || fe->ops.init(fe))
-        fail("Avvio del demodulatore DRXD non riuscito. Scollega e ricollega la PCTV.");
+        fail("Could not start the DRXD demodulator. Unplug the PCTV 330e and reconnect it.");
     fe->ops.tuner_ops.set_params = tune;
     return fe;
 }
@@ -222,7 +222,7 @@ static int lock(FE *fe, int khz) {
     fe->dtv_property_cache = (struct dtv_frontend_properties){
         .frequency = khz * 1000, .bandwidth_hz = khz < 470000 ? 7000000 : 8000000};
     if (fe->ops.set_frontend(fe))
-        fail("Sintonizzazione non riuscita.");
+        fail("Tuning failed.");
     double start = now();
     enum fe_status st = 0;
     u16 level = 0;
@@ -287,7 +287,7 @@ static void events(void) {
     struct timeval timeout = {0, 50000};
     int rc = libusb_handle_events_timeout(NULL, &timeout);
     if (rc < 0 && rc != LIBUSB_ERROR_INTERRUPTED)
-        fail("Errore di lettura USB.");
+        fail("USB read error.");
 }
 static void capture(double duration) {
     struct libusb_transfer *queue[BUFFERS];
@@ -305,7 +305,7 @@ static void capture(double duration) {
         int rc = libusb_submit_transfer(t);
         if (rc) {
             fprintf(stderr, "ISO %s\n", libusb_error_name(rc));
-            fail("Impossibile avviare il flusso USB.");
+            fail("Could not start the USB stream.");
         }
         active++;
     }
@@ -323,7 +323,7 @@ static void capture(double duration) {
         libusb_free_transfer(queue[i]);
     mask(12, 0, 16);
     wr(0x12, 0x27);
-    fprintf(stderr, "TS %lu byte, errori %d\n", bytes, errors);
+    fprintf(stderr, "TS %lu bytes, errors %d\n", bytes, errors);
 }
 int main(int argc, char **argv) {
     signal(SIGTERM, stop);
@@ -333,11 +333,11 @@ int main(int argc, char **argv) {
     _setmode(_fileno(stderr), _O_BINARY);
     setvbuf(stderr, NULL, _IONBF, 0);
     setvbuf(stdout, NULL, _IOFBF, 188 * 128);
-    if (!load_images()) fail("Firmware assente o non valido. Usa il pulsante Firmware in Antenna.");
+    if (!load_images()) fail("Missing or invalid firmware. Click Firmware in Antenna.");
     if (argc == 2 && !strcmp(argv[1], "--check-firmware")) return 0;
 #else
     signal(SIGPIPE, SIG_IGN);
-    if (!load_images(getenv("ANTENNA_FW"))) fail("Firmware assente o non valido. Riavvia Antenna.");
+    if (!load_images(getenv("ANTENNA_FW"))) fail("Missing or invalid firmware. Restart Antenna.");
     if (argc == 2 && !strcmp(argv[1], "--check-firmware")) return 0;
 #endif
     if (argc < 2)
@@ -358,12 +358,12 @@ int main(int argc, char **argv) {
     } else {
         int f = atoi(argv[1]);
         if (f < 174000 || f > 694000)
-            fail("Frequenza non valida.");
+            fail("Invalid frequency.");
         if (lock(fe, f) || (!stopped && lock(fe, f))) {
             capture(argc > 2 ? atoi(argv[2]) : 1e10);
         } else if (!stopped) {
-            fprintf(stderr, "ERRORE Segnale assente. Controlla l’antenna e riprova.\n");
-            result = 1;
+            fprintf(stderr, "ERROR No signal. Check your antenna and try again.\n");
+            result = 3; // No signal. Both clients may retry another frequency.
         }
     }
     fe->ops.sleep(fe);

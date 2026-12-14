@@ -1,66 +1,84 @@
-# Antenna
+# Antenna for Pinnacle PCTV Hybrid Pro 330e
 
-TV digitale terrestre e radio per **Pinnacle PCTV Hybrid Pro 330e** (USB `2304:0226`) su Windows x64 e macOS (Apple Silicon e Intel). Il ricevitore legge il segnale dall’antenna. L’app cerca i canali, salva la numerazione italiana e mostra la diretta con libVLC.
+Watch free-to-air DVB-T television and listen to digital radio on macOS and Windows. Antenna scans the Italian terrestrial frequency plan, saves channel numbers and favorites, and plays broadcasts from your antenna through libVLC. Once setup is complete, you can watch offline.
 
-**[Scarica per Mac](https://github.com/fedeinfe/Antenna/releases/latest/download/Antenna-macOS-universal.zip)** · **[Scarica per Windows](https://github.com/fedeinfe/Antenna/releases/latest/download/Antenna-Windows-x64.zip)** · [Release e checksum](https://github.com/fedeinfe/Antenna/releases/latest) · [Licenza GPL-2.0](LICENSE)
+**[Download for Mac](https://github.com/fedeinfe/Antenna/releases/latest/download/Antenna-macOS-universal.zip)** · **[Download for Windows](https://github.com/fedeinfe/Antenna/releases/latest/download/Antenna-Windows-x64.zip)** · [Release notes and checksums](https://github.com/fedeinfe/Antenna/releases/latest)
 
-## macOS 14 o successivo
+## Will my tuner work?
 
-1. Estrai **Antenna-macOS-universal.zip** e trascina **Antenna.app** in Applicazioni. Lo stesso file contiene le versioni Apple Silicon e Intel.
-2. Apri **Antenna**. L’app ha una firma locale e non è autenticata da Apple. Se macOS blocca l’avvio e ti fidi della provenienza del file, segui la [guida Apple](https://support.apple.com/it-it/102445) per scegliere **Apri comunque** in **Impostazioni di Sistema → Privacy e sicurezza**.
-3. Collega l’antenna alla **PCTV 330e** e la chiavetta al Mac. Se macOS chiede l’autorizzazione per l’accessorio USB, consenti il collegamento. Non servono estensioni di sistema.
-4. Premi **Sintonizza canali** e scegli **Scarica e continua**. Al primo utilizzo serve Internet per i tre firmware da LibreELEC su GitHub e per VLC 3.0.24 da VideoLAN (fino a 65 MB). L’app verifica i download con SHA-256 e salva i componenti in `~/Library/Application Support/Antenna`. Il primo avvio del lettore può richiedere qualche minuto. In seguito puoi guardare la TV offline.
-5. Seleziona un canale. Usa ⌘F per cercare, ⌘D per i preferiti, ⌘M per l’audio e ⌘Invio per lo schermo intero. I canali sono salvati in `~/Library/Application Support/Antenna/Canali.tsv`.
+**Antenna supports only the Pinnacle PCTV Hybrid Pro 330e with USB ID `2304:0226`.** The [USB backend](driver/tuner.c) opens this exact vendor and product ID. It ignores devices with other IDs. Other Pinnacle models and tuners from other brands have not been tested and are unsupported. The brand of your TV antenna does not determine compatibility.
 
-## Windows 10 e 11 x64
+| What to check | Required hardware |
+| --- | --- |
+| USB tuner brand | Pinnacle |
+| Model | PCTV Hybrid Pro 330e |
+| USB vendor ID | `0x2304` |
+| USB product ID | `0x0226` |
+| Broadcast signal | Free-to-air DVB-T |
 
-1. Scarica **Antenna-Windows-x64.zip** dalle release ed estrai tutta la cartella. Il programma è portatile e non ha una firma Authenticode. Servono .NET Framework 4.8 e [VLC 3 per Windows a 64 bit](https://www.videolan.org/vlc/download-windows.html) installato con il programma di installazione di VideoLAN.
-2. Collega l’antenna alla **PCTV 330e** e la chiavetta a una porta USB 2.0 o superiore. Per questa app l’interfaccia USB 0 deve usare **WinUSB**.
-3. Apri **Antenna.exe** e premi **Sintonizza canali**. Al primo avvio conferma il download dei firmware. L’app ne controlla l’integrità con SHA-256 prima dell’uso.
-4. Scegli un canale oppure digita il nome o il numero e premi Invio. Con **Pag su** e **Pag giù** cambi canale, con **Ctrl+M** disattivi l’audio e con **F11** entri a schermo intero. Premi **Esc** per tornare alla finestra.
+On Mac, select the tuner in **System Information → USB** and check both IDs. On Windows, open **Device Manager → Properties → Details → Hardware Ids** and look for `USB\VID_2304&PID_0226`. The [Linux EM28xx device list](https://docs.kernel.org/admin-guide/media/em28xx-cardlist.html) also identifies this ID as the Pinnacle Hybrid Pro (330e).
 
-### Se Windows non vede il ricevitore
+Antenna is an independent open-source project. It does not support DVB-T2-only broadcasts, encrypted channels, analog TV or HbbTV.
 
-In Gestione dispositivi controlla l’ID hardware `USB\VID_2304&PID_0226` e il driver in uso. Se è già WinUSB, chiudi eventuali altre app TV. Se il driver è diverso, prima annota quello originale per poterlo ripristinare. Sostituirlo può impedire il funzionamento del software Pinnacle.
+## macOS 14 or later
 
-Per associare WinUSB puoi usare [Zadig](https://zadig.akeo.ie/). In **Options → List All Devices** scegli esclusivamente la **PCTV 330e** con ID **2304 0226**, interfaccia 0 se indicata. Verifica l’identificativo prima di scegliere **WinUSB** e installare il driver. Se l’ID non coincide, fermati. Antenna non cambia i driver di sistema. Per tornare al software precedente, ripristina o reinstalla il driver originale in Gestione dispositivi. [Documentazione libusb per Windows](https://github.com/libusb/libusb/wiki/Windows).
+1. Extract **Antenna-macOS-universal.zip** and drag **Antenna.app** into Applications. The same download contains Apple Silicon and Intel builds.
+2. Open **Antenna**. The app is ad hoc signed and has not been notarized by Apple. If macOS blocks it and you trust the download, see [Apple’s guide to opening apps](https://support.apple.com/en-us/102445) for **Open Anyway** under **System Settings → Privacy & Security**.
+3. Connect the antenna to the PCTV 330e and plug the tuner into the Mac. Allow the USB accessory if prompted. No system extension is required.
+4. Click **Scan for Channels**, then **Download and Continue**. On first use, Antenna downloads three firmware files from LibreELEC on GitHub and VLC 3.0.24 components from VideoLAN (up to 65 MB). It checks each download against its SHA-256 digest. Starting VLC for the first time may take a few minutes.
+5. Select a channel to watch or listen. Use **⌘F** to search, **⌘D** to toggle a favorite, **⌘M** to mute or unmute and **⌘Return** for full screen.
 
-### Dati locali e avvio offline
+Antenna stores channels and downloaded components in `~/Library/Application Support/Antenna`. Upgrades reuse your existing channel list and favorites.
 
-Windows salva canali e preferiti in `%LOCALAPPDATA%\Antenna`. Per preparare un computer offline, copia i tre file elencati in [fw/SHA256SUMS](fw/SHA256SUMS) nella sottocartella `firmware`. Il pulsante **Firmware** verifica i file. Il lettore usa l’installazione locale di VLC. Una volta completata la configurazione, la diretta funziona senza Internet.
+## Windows 10 and 11 x64
 
-## Ricezione e compatibilità
+1. Extract all files from **Antenna-Windows-x64.zip** into one folder. The portable app is unsigned. It requires .NET Framework 4.8 and [64-bit VLC 3 for Windows](https://www.videolan.org/vlc/download-windows.html) installed with the VideoLAN installer.
+2. Connect your antenna to the PCTV 330e and plug it into a USB 2.0 or faster port. USB interface 0 must use **WinUSB**.
+3. Run **Antenna.exe**, click **Scan for Channels** and confirm the firmware download. Antenna verifies each file with SHA-256 before use.
+4. Select a channel or enter its name or number and press **Enter**. Use **Page Up** and **Page Down** to change channels, **Ctrl+F** to search, **Ctrl+M** to mute or unmute, **F11** for full screen and **Esc** to return to the window.
 
-- Il profilo italiano copre 28 frequenze UHF (canali 21–48) e 8 VHF (5–12). La scansione richiede circa due minuti. Se la annulli o se non trova servizi, l’app conserva l’elenco precedente.
-- Le frequenze alternative con lo stesso nome, numero e identificativo di servizio vengono raggruppate. Un’emittente può comparire su più numeri. Il cambio canale richiede alcuni secondi.
-- La 330e riceve DVB-T. Le trasmissioni esclusivamente DVB-T2, i servizi cifrati, i contenuti interattivi HbbTV e altri modelli di chiavetta non sono supportati.
-- La ricezione è stata provata su Apple Silicon con la PCTV 330e. Il pacchetto universale è stato verificato su Apple Silicon con un flusso MPEG-TS sintetico. La versione Intel non è stata eseguita su un Mac Intel. La versione Windows è sperimentale. I test su Windows usano un flusso MPEG-TS sintetico e non verificano il collegamento fisico USB.
+### Windows driver setup
 
-## Compilazione e test Mac
+Check the hardware ID and current driver in Device Manager. If WinUSB is already active, close any other TV apps. If another driver is active, record its name before changing it. Replacing it may stop the original Pinnacle software from working.
 
-Con i Command Line Tools di Apple esegui `./bootstrap.sh`. Trovi l’app in `build/universal/Antenna.app` e l’archivio in `build/release/Antenna-macOS-universal.zip`. Lo script scarica libusb e gli header di VLC, verifica i checksum e firma localmente l’app.
+Antenna does not change drivers. To associate WinUSB with the tuner, open [Zadig](https://zadig.akeo.ie/), choose **Options → List All Devices** and select the **PCTV 330e** with ID **2304 0226**, interface 0 if listed. **Stop if the ID differs.** After verifying the device, select **WinUSB** and install the driver. To use the original software again, restore or reinstall its driver in Device Manager. See the [libusb Windows guide](https://github.com/libusb/libusb/wiki/Windows).
 
-Per verificare audio e video senza chiavetta, dopo la compilazione esegui questi comandi con FFmpeg disponibile. Il test inizializza una cartella separata scaricando firmware e lettore e riproduce un segnale sintetico.
+### Windows data and offline setup
+
+Antenna saves channels and favorites in `%LOCALAPPDATA%\Antenna`. To prepare a computer for offline use, install VLC and copy the three files listed in [fw/SHA256SUMS](fw/SHA256SUMS) into the `firmware` subfolder. Click **Firmware** to verify them.
+
+## Reception and testing
+
+- The Italian scan covers 28 UHF frequencies (channels 21–48) and eight VHF frequencies (5–12). It takes about two minutes. Canceling a scan or finding no channels leaves the previous list intact.
+- Antenna groups alternate frequencies with the same channel name, number and service ID. A station may appear under several numbers. Switching channels can take a few seconds.
+- Live reception with a physical Pinnacle 330e has been tested on Apple Silicon. The universal build has been tested with a synthetic MPEG-TS stream on Apple Silicon. The Intel build has not been run on an Intel Mac.
+- Windows support is experimental. Automated tests cover the interface, channel parsing and audio/video decoding with a synthetic stream. Physical USB reception on Windows is unverified.
+
+## Build and test on Mac
+
+Install Apple’s Command Line Tools and run `./bootstrap.sh`. The script downloads libusb and VLC for its headers, verifies the downloads, builds the universal app and signs it locally. Find the app in `build/universal/Antenna.app` and the ZIP in `build/release/Antenna-macOS-universal.zip`.
+
+To test playback without a tuner, install FFmpeg and run the following commands after building. The test downloads firmware and player components into a separate directory and plays a synthetic broadcast.
 
 ```sh
-ffmpeg -v error -y -f lavfi -i testsrc2=s=320x240:r=25 -f lavfi -i sine=frequency=600 -t 7 -c:v mpeg2video -c:a mp2 -f mpegts build/prova.ts
+ffmpeg -v error -y -f lavfi -i testsrc2=s=320x240:r=25 -f lavfi -i sine=frequency=600 -t 7 -c:v mpeg2video -c:a mp2 -f mpegts build/test.ts
 clang -Wall -O2 -fobjc-arc -framework Cocoa -Ibuild/VLC.app/Contents/MacOS/include tests/mac.m -o build/mac-test
-build/mac-test "$PWD/build/test-cache" build/prova.ts
+build/mac-test "$PWD/build/test-cache" build/test.ts
 ANTENNA_FW="$PWD/build/test-cache/firmware" build/universal/tuner --check-firmware
 ```
 
-## Compilazione e test Windows
+## Build and test on Windows
 
-Servono Visual Studio Build Tools con gli strumenti desktop .NET Framework, GCC MinGW-w64 x64, 7-Zip e curl nel PATH. Esegui il comando da PowerShell nella cartella del progetto.
+Install Visual Studio Build Tools with the .NET Framework desktop tools. Make sure MinGW-w64 GCC for x64, 7-Zip and curl are on your PATH. From the project directory in PowerShell, run
 
 ```powershell
 ./windows/build.ps1 -Test
 ```
 
-Trovi l’archivio in `build/Antenna-Windows-x64.zip`. Senza `-Test` viene eseguita solo la compilazione. Il test usa un flusso locale generato con FFmpeg, controlla le tabelle DVB e la lista canali, avvia WinForms e verifica la decodifica di audio e video con libVLC. [Esecuzioni su GitHub Actions](https://github.com/fedeinfe/Antenna/actions/workflows/windows.yml).
+The output is `build/Antenna-Windows-x64.zip`. Omit `-Test` to skip tests. The test suite checks firmware handling, generates an MPEG-TS stream with FFmpeg, reads DVB tables, verifies channel grouping, opens WinForms and tests audio and video decoding with libVLC. See [Windows builds on GitHub Actions](https://github.com/fedeinfe/Antenna/actions/workflows/windows.yml).
 
-## Sorgenti e licenze
+## Source and licensing
 
-- [driver](driver) contiene il backend USB comune in C, l’adattamento del driver Linux DRXD e il parser PAT/PMT/SDT/NIT.
-- [app](app) contiene l’interfaccia AppKit per macOS. [windows](windows) contiene l’interfaccia WinForms e il caricatore firmware per Windows.
-- Codice rilasciato sotto [GNU GPL versione 2](LICENSE). Vedi [NOTICE.txt](NOTICE.txt) per dipendenze e attribuzioni. I firmware binari di terzi sono esclusi dal repository e da entrambi gli archivi pubblicati.
+- [driver](driver) contains the shared C USB backend, the adapted Linux DRXD driver and the PAT/PMT/SDT/NIT parser.
+- [app](app) contains the macOS AppKit interface. [windows](windows) contains the WinForms interface and Windows firmware loader.
+- Antenna is released under the [GNU General Public License version 2 only](LICENSE). See [NOTICE.txt](NOTICE.txt) for dependencies and credits. Third-party firmware binaries are excluded from the repository and both release archives.

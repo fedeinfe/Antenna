@@ -43,7 +43,7 @@ namespace Antenna {
             string dll = Path.Combine(dir, Dll);
             if (!Path.IsPathRooted(dir) || !File.Exists(dll) ||
                 LoadLibraryEx(dll, Nil, 0x1100) == Nil)
-                throw new InvalidOperationException("Installa VLC 3 per Windows a 64 bit da videolan.org, poi riapri Antenna.");
+                throw new InvalidOperationException("Install 64-bit VLC 3 for Windows from videolan.org, then reopen Antenna.");
             Environment.SetEnvironmentVariable("VLC_PLUGIN_PATH", Path.Combine(dir, "plugins"));
             loaded = true;
         }
@@ -66,11 +66,11 @@ namespace Antenna {
                 player = libvlc_media_player_new_from_media(media);
                 Check(player);
                 if (hwnd != Nil) libvlc_media_player_set_hwnd(player, hwnd);
-                if (libvlc_media_player_play(player) < 0) throw new IOException("Riproduzione non riuscita.");
+                if (libvlc_media_player_play(player) < 0) throw new IOException("Playback failed.");
             } catch { Dispose(); throw; }
         }
         static void Check(IntPtr ptr) {
-            if (ptr == Nil) throw new IOException("Impossibile inizializzare VLC a 64 bit.");
+            if (ptr == Nil) throw new IOException("Could not start 64-bit VLC.");
         }
         IntPtr Read(IntPtr unused, IntPtr target, UIntPtr len) {
             try {

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Ricostruzione delle dipendenze su macOS con Command Line Tools.
+# Build the macOS dependencies with the Apple Command Line Tools.
 set -euo pipefail
 cd "$(dirname "$0")"
 export MACOSX_DEPLOYMENT_TARGET=14.0

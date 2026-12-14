@@ -67,16 +67,16 @@ static NSString *installComponents(NSString *root) {
             NSString *tmp = [work stringByAppendingPathComponent:name];
             NSString *dest = [fw stringByAppendingPathComponent:name];
             if (!download([base stringByAppendingString:name], tmp, img->sha))
-                return [NSString stringWithFormat:@"Download o verifica di %@ non riusciti.", name];
+                return [NSString stringWithFormat:@"Could not download or verify %@.", name];
             if (rename(tmp.fileSystemRepresentation, dest.fileSystemRepresentation))
-                return @"Impossibile salvare il firmware.";
+                return @"Could not save the firmware.";
         }
         if (!playerInstalled(root)) {
             NSString *url = @"https://download.videolan.org/pub/videolan/vlc/3.0.24/macosx/vlc-3.0.24-" VLC_ARCH @".dmg";
             NSString *dmg = [work stringByAppendingPathComponent:@"vlc.dmg"];
-            if (!download(url, dmg, VLC_HASH)) return @"Download o verifica di VLC non riusciti.";
+            if (!download(url, dmg, VLC_HASH)) return @"Could not download or verify VLC.";
             mounted = runTool(@"/usr/bin/hdiutil", @[@"attach", @"-readonly", @"-nobrowse", @"-mountpoint", mount, dmg]);
-            if (!mounted) return @"Impossibile aprire l’immagine di VLC.";
+            if (!mounted) return @"Could not open the VLC disk image.";
             NSString *src = [mount stringByAppendingPathComponent:@"VLC.app/Contents/MacOS"];
             NSString *stage = [work stringByAppendingPathComponent:@"player"];
             if (![fm createDirectoryAtPath:stage withIntermediateDirectories:NO attributes:nil error:&err])
@@ -92,7 +92,7 @@ static NSString *installComponents(NSString *root) {
                 return err.localizedDescription;
             if (![fm moveItemAtPath:stage toPath:dest error:&err]) return err.localizedDescription;
         }
-        return installed(root) ? nil : @"Verifica dei componenti non riuscita.";
+        return installed(root) ? nil : @"Component verification failed.";
     } @finally {
         if (!mounted || runTool(@"/usr/bin/hdiutil", @[@"detach", mount]))
             [fm removeItemAtPath:work error:nil];
