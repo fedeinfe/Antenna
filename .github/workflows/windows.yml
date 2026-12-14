@@ -14,9 +14,15 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Build, test WinForms, firmware checks and DVB playback
-        shell: pwsh
-        run: ./windows/build.ps1 -Test
+      - name: Compile x64 receiver and WinForms application
+        run: ./windows/build.ps1 -Stage Build
+      - name: Check firmware validation in the native executable
+        run: ./windows/build.ps1 -Test -Stage Firmware
+      - name: Generate MPEG-TS and scan its DVB tables
+        run: ./windows/build.ps1 -Test -Stage Media
+      - name: Open WinForms and decode video and audio
+        timeout-minutes: 2
+        run: ./windows/build.ps1 -Test -Stage Playback
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Antenna-Windows-x64

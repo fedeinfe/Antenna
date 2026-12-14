@@ -274,8 +274,14 @@ static void LIBUSB_CALL received(struct libusb_transfer *t) {
             bytes += d->actual_length;
         }
     }
-    if (!stopped && !libusb_submit_transfer(t))
-        active++;
+    if (!stopped) {
+        // WinUSB overwrites the requested lengths while reporting short packets.
+        libusb_set_iso_packet_lengths(t, packet);
+        if (!libusb_submit_transfer(t))
+            active++;
+        else
+            errors++;
+    }
 }
 static void events(void) {
     struct timeval timeout = {0, 50000};

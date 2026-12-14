@@ -8,6 +8,11 @@ using System.Windows.Forms;
 namespace Antenna {
     static class Test {
         [STAThread] static int Main(string[] args) {
+            try { return Verify(args); }
+            catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
+        }
+        static int Verify(string[] args) {
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             using (var form = new MainWindow()) {
