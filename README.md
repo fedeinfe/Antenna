@@ -1,8 +1,16 @@
 # Antenna
 
-TV digitale terrestre e radio per **Pinnacle PCTV Hybrid Pro 330e** (USB `2304:0226`) su Windows x64 e macOS Apple Silicon. Il ricevitore legge il segnale dall’antenna. L’app cerca i canali, salva la numerazione italiana e mostra la diretta con libVLC.
+TV digitale terrestre e radio per **Pinnacle PCTV Hybrid Pro 330e** (USB `2304:0226`) su Windows x64 e macOS (Apple Silicon e Intel). Il ricevitore legge il segnale dall’antenna. L’app cerca i canali, salva la numerazione italiana e mostra la diretta con libVLC.
 
-**[Scarica la versione Windows](https://github.com/fedeinfe/Antenna/releases/latest)** · [Compila per Mac](#macos-apple-silicon) · [Licenza GPL-2.0](LICENSE)
+**[Scarica per Mac](https://github.com/fedeinfe/Antenna/releases/latest/download/Antenna-macOS-universal.zip)** · **[Scarica per Windows](https://github.com/fedeinfe/Antenna/releases/latest/download/Antenna-Windows-x64.zip)** · [Release e checksum](https://github.com/fedeinfe/Antenna/releases/latest) · [Licenza GPL-2.0](LICENSE)
+
+## macOS 14 o successivo
+
+1. Estrai **Antenna-macOS-universal.zip** e trascina **Antenna.app** in Applicazioni. Lo stesso file contiene le versioni Apple Silicon e Intel.
+2. Apri **Antenna**. L’app ha una firma locale e non è autenticata da Apple. Se macOS blocca l’avvio e ti fidi della provenienza del file, segui la [guida Apple](https://support.apple.com/it-it/102445) per scegliere **Apri comunque** in **Impostazioni di Sistema → Privacy e sicurezza**.
+3. Collega l’antenna alla **PCTV 330e** e la chiavetta al Mac. Se macOS chiede l’autorizzazione per l’accessorio USB, consenti il collegamento. Non servono estensioni di sistema.
+4. Premi **Sintonizza canali** e scegli **Scarica e continua**. Al primo utilizzo serve Internet per i tre firmware da LibreELEC su GitHub e per VLC 3.0.24 da VideoLAN (fino a 65 MB). L’app verifica i download con SHA-256 e salva i componenti in `~/Library/Application Support/Antenna`. Il primo avvio del lettore può richiedere qualche minuto. In seguito puoi guardare la TV offline.
+5. Seleziona un canale. Usa ⌘F per cercare, ⌘D per i preferiti, ⌘M per l’audio e ⌘Invio per lo schermo intero. I canali sono salvati in `~/Library/Application Support/Antenna/Canali.tsv`.
 
 ## Windows 10 e 11 x64
 
@@ -21,25 +29,25 @@ Per associare WinUSB puoi usare [Zadig](https://zadig.akeo.ie/). In **Options �
 
 Windows salva canali e preferiti in `%LOCALAPPDATA%\Antenna`. Per preparare un computer offline, copia i tre file elencati in [fw/SHA256SUMS](fw/SHA256SUMS) nella sottocartella `firmware`. Il pulsante **Firmware** verifica i file. Il lettore usa l’installazione locale di VLC. Una volta completata la configurazione, la diretta funziona senza Internet.
 
-## macOS Apple Silicon
-
-Installa i Command Line Tools di Apple, scarica i sorgenti e dalla cartella del progetto esegui questi comandi.
-
-```sh
-./bootstrap.sh
-open build/Antenna.app
-```
-
-Lo script scarica le dipendenze, controlla i checksum e crea una copia con firma locale. Puoi trascinare l’app nella cartella Applicazioni. Non richiede estensioni di sistema. Se macOS chiede l’autorizzazione per l’accessorio USB, consenti il collegamento della PCTV.
-
-Premi **Sintonizza canali** e scegli un nome dall’elenco. Usa ⌘F per cercare, ⌘D per i preferiti, ⌘M per l’audio e ⌘Invio per lo schermo intero. I canali sono salvati in `~/Library/Application Support/Antenna/Canali.tsv`.
-
 ## Ricezione e compatibilità
 
 - Il profilo italiano copre 28 frequenze UHF (canali 21–48) e 8 VHF (5–12). La scansione richiede circa due minuti. Se la annulli o se non trova servizi, l’app conserva l’elenco precedente.
 - Le frequenze alternative con lo stesso nome, numero e identificativo di servizio vengono raggruppate. Un’emittente può comparire su più numeri. Il cambio canale richiede alcuni secondi.
 - La 330e riceve DVB-T. Le trasmissioni esclusivamente DVB-T2, i servizi cifrati, i contenuti interattivi HbbTV e altri modelli di chiavetta non sono supportati.
-- Su Mac la ricezione è stata provata con l’hardware reale. La versione Windows è sperimentale. I test su Windows usano un flusso MPEG-TS sintetico e non verificano il collegamento fisico USB.
+- La ricezione è stata provata su Apple Silicon con la PCTV 330e. Il pacchetto universale è stato verificato su Apple Silicon con un flusso MPEG-TS sintetico. La versione Intel non è stata eseguita su un Mac Intel. La versione Windows è sperimentale. I test su Windows usano un flusso MPEG-TS sintetico e non verificano il collegamento fisico USB.
+
+## Compilazione e test Mac
+
+Con i Command Line Tools di Apple esegui `./bootstrap.sh`. Trovi l’app in `build/universal/Antenna.app` e l’archivio in `build/release/Antenna-macOS-universal.zip`. Lo script scarica libusb e gli header di VLC, verifica i checksum e firma localmente l’app.
+
+Per verificare audio e video senza chiavetta, dopo la compilazione esegui questi comandi con FFmpeg disponibile. Il test inizializza una cartella separata scaricando firmware e lettore e riproduce un segnale sintetico.
+
+```sh
+ffmpeg -v error -y -f lavfi -i testsrc2=s=320x240:r=25 -f lavfi -i sine=frequency=600 -t 7 -c:v mpeg2video -c:a mp2 -f mpegts build/prova.ts
+clang -Wall -O2 -fobjc-arc -framework Cocoa -Ibuild/VLC.app/Contents/MacOS/include tests/mac.m -o build/mac-test
+build/mac-test "$PWD/build/test-cache" build/prova.ts
+ANTENNA_FW="$PWD/build/test-cache/firmware" build/universal/tuner --check-firmware
+```
 
 ## Compilazione e test Windows
 
@@ -55,4 +63,4 @@ Trovi l’archivio in `build/Antenna-Windows-x64.zip`. Senza `-Test` viene esegu
 
 - [driver](driver) contiene il backend USB comune in C, l’adattamento del driver Linux DRXD e il parser PAT/PMT/SDT/NIT.
 - [app](app) contiene l’interfaccia AppKit per macOS. [windows](windows) contiene l’interfaccia WinForms e il caricatore firmware per Windows.
-- Codice rilasciato sotto [GNU GPL versione 2](LICENSE). Vedi [NOTICE.txt](NOTICE.txt) per dipendenze e attribuzioni. I firmware binari di terzi sono esclusi dal repository e dall’archivio Windows. La compilazione macOS li incorpora nella copia locale.
+- Codice rilasciato sotto [GNU GPL versione 2](LICENSE). Vedi [NOTICE.txt](NOTICE.txt) per dipendenze e attribuzioni. I firmware binari di terzi sono esclusi dal repository e da entrambi gli archivi pubblicati.

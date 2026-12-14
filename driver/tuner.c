@@ -4,7 +4,7 @@
 #ifdef _WIN32
 #include "../windows/platform.h"
 #else
-#include "firmware.h"
+#include "../app/firmware.h"
 #endif
 #include "libusb.h"
 #include "scan.h"
@@ -337,6 +337,8 @@ int main(int argc, char **argv) {
     if (argc == 2 && !strcmp(argv[1], "--check-firmware")) return 0;
 #else
     signal(SIGPIPE, SIG_IGN);
+    if (!load_images(getenv("ANTENNA_FW"))) fail("Firmware assente o non valido. Riavvia Antenna.");
+    if (argc == 2 && !strcmp(argv[1], "--check-firmware")) return 0;
 #endif
     if (argc < 2)
         return 2;

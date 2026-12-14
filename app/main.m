@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
-#include <vlc/vlc.h>
+#import "Runtime.h"
 
 #define fmt(...) [NSString stringWithFormat:__VA_ARGS__]
 static NSColor *rgb(int c) {
@@ -120,7 +120,7 @@ static NSArray<Channel *> *channels(NSString *text) {
     BOOL scanning, mutedAudio, cinema, quitting, testing;
     NSInteger epoch;
     dispatch_queue_t teardown;
-    BOOL busy;
+    BOOL busy, preparing;
     libvlc_instance_t *vlc;
     libvlc_media_player_t *player;
     libvlc_media_t *media;
@@ -407,8 +407,8 @@ static NSArray<Channel *> *channels(NSString *text) {
         mutedAudio = NO;
     int value = mutedAudio ? 0 : volume.intValue;
     if (player) {
-        libvlc_audio_set_volume(player, value);
-        libvlc_audio_set_mute(player, !value);
+        api.libvlc_audio_set_volume(player, value);
+        api.libvlc_audio_set_mute(player, !value);
     }
     audio.image = symbol(value ? @"speaker.wave.2.fill" : @"speaker.slash.fill", 17);
 }
@@ -474,11 +474,11 @@ static NSArray<Channel *> *channels(NSString *text) {
             [old waitUntilExit];
         }
         if (p) {
-            libvlc_media_player_stop(p);
-            libvlc_media_player_release(p);
+            api.libvlc_media_player_stop(p);
+            api.libvlc_media_player_release(p);
         }
         if (m)
-            libvlc_media_release(m);
+            api.libvlc_media_release(m);
         [handle closeFile];
         dispatch_async(dispatch_get_main_queue(), ^{
             [v removeFromSuperview];
@@ -501,11 +501,56 @@ static NSArray<Channel *> *channels(NSString *text) {
         [self fullscreen:nil];
     [self message:@"Diretta non disponibile" text:msg icon:@"exclamationmark.triangle"];
 }
+- (void)prepare:(dispatch_block_t)ready {
+    if (preparing || quitting) return;
+    NSString *root = channelFile().stringByDeletingLastPathComponent;
+    BOOL downloadNeeded = !installed(root);
+    if (downloadNeeded) {
+        NSAlert *prompt = [NSAlert new];
+        prompt.messageText = @"Scaricare i componenti per la TV?";
+        prompt.informativeText = @"Antenna scaricherà i firmware della PCTV da LibreELEC su GitHub e il lettore VLC da VideoLAN (fino a 65 MB). Dopo la verifica potrai guardare la TV anche offline.";
+        [prompt addButtonWithTitle:@"Scarica e continua"];
+        [prompt addButtonWithTitle:@"Annulla"];
+        if ([prompt runModal] != NSAlertFirstButtonReturn) return;
+    }
+    preparing = YES;
+    go.enabled = scan.enabled = NO;
+    [self message:@"Configurazione di Antenna"
+             text:downloadNeeded ? @"Download e verifica dei componenti in corso…"
+                                 : @"Preparazione del lettore video…"
+             icon:downloadNeeded ? @"arrow.down.circle" : @"tv"];
+    BOOL silent = testing && !getenv("ANTENNA_AUDIO_TEST");
+    dispatch_async(teardown, ^{
+        NSString *error = downloadNeeded ? installComponents(root) : nil;
+        if (downloadNeeded && !error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                self->descriptionLine.stringValue = @"Primo avvio di VLC in corso. Può richiedere qualche minuto.";
+            });
+        }
+        libvlc_instance_t *instance = error ? NULL : openPlayer(root, silent);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self->quitting) {
+                if (instance) api.libvlc_release(instance);
+                return;
+            }
+            self->preparing = NO;
+            self->go.enabled = self->scan.enabled = YES;
+            if (!instance) {
+                [self message:@"Configurazione interrotta"
+                         text:error ?: @"Impossibile inizializzare VLC."
+                         icon:@"exclamationmark.triangle"];
+                return;
+            }
+            self->vlc = instance;
+            ready();
+        });
+    });
+}
 - (void)play:(Channel *)ch {
     if (!ch || scanning)
         return;
     if (!vlc) {
-        [self problem:@"Lettore video non disponibile."];
+        [self prepare:^{ [self play:ch]; }];
         return;
     }
     selected = ch;
@@ -517,6 +562,10 @@ static NSArray<Channel *> *channels(NSString *text) {
 - (void)startScan:(id)sender {
     if (scanning) {
         [self halt:nil];
+        return;
+    }
+    if (!vlc) {
+        [self prepare:^{ [self startScan:nil]; }];
         return;
     }
     scanData = [NSMutableString string];
@@ -547,6 +596,9 @@ static NSArray<Channel *> *channels(NSString *text) {
 - (void)launch {
     task = [NSTask new];
     task.executableURL = [NSBundle.mainBundle URLForAuxiliaryExecutable:@"tuner"];
+    NSMutableDictionary *env = NSProcessInfo.processInfo.environment.mutableCopy;
+    env[@"ANTENNA_FW"] = firmwareDir(channelFile().stringByDeletingLastPathComponent);
+    task.environment = env;
     task.arguments = scanning ? @[ @"scan" ] : @[ selected.frequencies[attempt].stringValue ];
     NSPipe *log = [NSPipe pipe];
     task.standardError = log;
@@ -594,22 +646,22 @@ static NSArray<Channel *> *channels(NSString *text) {
     video = panel(screen, screen.bounds, 0x000000);
     video.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     [screen addSubview:placeholder positioned:NSWindowAbove relativeTo:video];
-    media = libvlc_media_new_fd(vlc, stream.fileDescriptor);
+    media = api.libvlc_media_new_fd(vlc, stream.fileDescriptor);
     if (!media) {
         [self problem:@"Impossibile aprire il flusso video."];
         return;
     }
-    libvlc_media_add_option(media, ":demux=ts");
-    libvlc_media_add_option(media, ":file-caching=650");
-    libvlc_media_add_option(media, fmt(@":program=%d", selected.sid).UTF8String);
-    player = libvlc_media_player_new_from_media(media);
+    api.libvlc_media_add_option(media, ":demux=ts");
+    api.libvlc_media_add_option(media, ":file-caching=650");
+    api.libvlc_media_add_option(media, fmt(@":program=%d", selected.sid).UTF8String);
+    player = api.libvlc_media_player_new_from_media(media);
     if (!player) {
         [self problem:@"Errore del lettore video."];
         return;
     }
-    libvlc_media_player_set_nsobject(player, (__bridge void *)video);
+    api.libvlc_media_player_set_nsobject(player, (__bridge void *)video);
     [self level:nil];
-    if (libvlc_media_player_play(player) < 0)
+    if (api.libvlc_media_player_play(player) < 0)
         [self problem:@"Impossibile riprodurre questo canale."];
 }
 - (void)read:(NSString *)line {
@@ -664,13 +716,13 @@ static NSArray<Channel *> *channels(NSString *text) {
     if (!player || !media)
         return;
     libvlc_media_stats_t st = {};
-    libvlc_media_get_stats(media, &st);
+    api.libvlc_media_get_stats(media, &st);
     seconds++;
     int decoded = selected.tv ? st.i_displayed_pictures : st.i_decoded_audio;
     if (testing)
         NSLog(@"%@ | %d s | video %d audio %d mostrati %d riprodotti %d traccia %d", selected.name, seconds,
               st.i_decoded_video, st.i_decoded_audio, st.i_displayed_pictures, st.i_played_abuffers,
-              libvlc_video_get_track(player));
+              api.libvlc_video_get_track(player));
     if (decoded > frames) {
         if (!frames) {
             [self level:nil];
@@ -716,18 +768,7 @@ static NSArray<Channel *> *channels(NSString *text) {
         });
         return;
     }
-    NSString *plugins = [NSBundle.mainBundle.privateFrameworksPath stringByAppendingPathComponent:@"plugins"];
-    setenv("VLC_PLUGIN_PATH", plugins.fileSystemRepresentation, 1);
-    const char *args[] = {"--no-video-title-show", "--no-osd", "--no-media-library",
-                          "--vout=macosx",         "--no-spu", "--no-metadata-network-access",
-                          "--aout=adummy"};
-    vlc = libvlc_new(testing && !getenv("ANTENNA_AUDIO_TEST") ? 7 : 6, args);
-    if (testing)
-        mutedAudio = YES;
-    if (!vlc) {
-        [self problem:@"Lettore video non disponibile."];
-        return;
-    }
+    if (testing) mutedAudio = YES;
     [NSTimer scheduledTimerWithTimeInterval:1 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
     if (testing) {
         NSLog(@"Servizi %lu", (unsigned long)all.count);
@@ -763,7 +804,7 @@ static NSArray<Channel *> *channels(NSString *text) {
     [self shutdown];
     dispatch_async(teardown, ^{
         if (self->vlc)
-            libvlc_release(self->vlc);
+            api.libvlc_release(self->vlc);
         [self performSelectorOnMainThread:@selector(completeQuit:)
                                withObject:nil
                             waitUntilDone:NO

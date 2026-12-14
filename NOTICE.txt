@@ -17,8 +17,12 @@ libusb 1.0.29, LGPL-2.1 o successiva. Il sorgente e gli script di compilazione
 sono disponibili su https://github.com/libusb/libusb/releases/tag/v1.0.29
 L'archivio Windows contiene la DLL di libusb, il relativo archivio dei
 sorgenti e la licenza LGPL. La DLL è sostituibile.
+Su macOS libusb è collegata staticamente. I sorgenti di libusb e la licenza
+sono nella cartella Contents/Resources. Per ricompilare il ricevitore con
+una versione modificata, vedere bootstrap.sh e Makefile nei sorgenti di
+Antenna disponibili su https://github.com/fedeinfe/Antenna/releases
 libVLC e moduli VLC 3 di VideoLAN e rispettivi autori, installati a parte
-su Windows e incorporati nella compilazione locale su macOS.
+su Windows e scaricati al primo utilizzo su macOS.
 https://www.videolan.org/vlc/download-sources.html
 https://download.videolan.org/pub/videolan/vlc/3.0.24/
 
@@ -26,4 +30,4 @@ Firmware binari XC3028 v2.7 e DRXD A2/B1 ottenuti dal repository
 https://github.com/LibreELEC/dvb-firmware/tree/90261ae2934329f6ca84dd6c72d10d0777bf4b0e/firmware
 I diritti dei firmware restano ai rispettivi titolari. La licenza del
 codice non concede diritti di ridistribuzione sui firmware. I file .fw non sono
-inclusi nel repository o nel pacchetto Windows.
+inclusi nel repository o nei pacchetti Windows e macOS.

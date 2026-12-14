@@ -1,8 +1,9 @@
 #!/bin/bash
-# Ricostruzione delle dipendenze su macOS arm64 con Command Line Tools.
+# Ricostruzione delle dipendenze su macOS con Command Line Tools.
 set -euo pipefail
 cd "$(dirname "$0")"
-mkdir -p build
+export MACOSX_DEPLOYMENT_TARGET=14.0
+mkdir -p build/mac-universal
 cd build
 download() {
   local url="$1" file="$2" sha="$3"
@@ -12,10 +13,12 @@ download() {
   fi
   printf '%s  %s\n' "$sha" "$file" | shasum -a 256 -c -
 }
-if ! test -f libusb-1.0.29/libusb/.libs/libusb-1.0.a; then
-  download https://github.com/libusb/libusb/releases/download/v1.0.29/libusb-1.0.29.tar.bz2 libusb.tar.bz2 5977fc950f8d1395ccea9bd48c06b3f808fd3c2c961b44b0c2e6e29fc3a70a85
-  tar xjf libusb.tar.bz2
-  (cd libusb-1.0.29 && ./configure --disable-shared && make -j4)
+download https://github.com/libusb/libusb/releases/download/v1.0.29/libusb-1.0.29.tar.bz2 libusb.tar.bz2 5977fc950f8d1395ccea9bd48c06b3f808fd3c2c961b44b0c2e6e29fc3a70a85
+if ! test -f mac-universal/libusb-1.0.29/libusb/.libs/libusb-1.0.a; then
+  tar xjf libusb.tar.bz2 -C mac-universal
+  (cd mac-universal/libusb-1.0.29 &&
+    ac_cv_func_pipe2=no CFLAGS="-O2 -arch arm64 -arch x86_64 -Werror=unguarded-availability-new" \
+      ./configure --disable-shared && make -j4)
 fi
 if ! test -d VLC.app; then
   file=vlc-3.0.24-arm64.dmg
@@ -28,9 +31,4 @@ if ! test -d VLC.app; then
 fi
 codesign -v --deep --strict VLC.app
 cd ..
-base=https://raw.githubusercontent.com/LibreELEC/dvb-firmware/90261ae2934329f6ca84dd6c72d10d0777bf4b0e/firmware
-while read -r sha file; do
-  download "$base/${file##*/}" "$file" "$sha"
-done < fw/SHA256SUMS
-make app
-codesign -v --deep --strict build/Antenna.app
+make mac-zip
