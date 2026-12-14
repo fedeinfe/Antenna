@@ -1,0 +1,10 @@
+/build/
+/ref/
+/fw/*.fw
+*.part
+*.ts
+*.tsv
+*.log
+*.dSYM/
+.DS_Store
+.vs/

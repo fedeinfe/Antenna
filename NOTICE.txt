@@ -1,0 +1,29 @@
+Antenna per Windows e macOS • Pinnacle PCTV Hybrid Pro 330e
+
+Codice dell'app e backend USB rilasciati sotto GNU GPL versione 2.
+Il codice del demodulatore Micronas in driver/drxd* proviene da Linux v6.12,
+Copyright (C) 2003-2007 Micronas. Sono stati adattati gli include e le
+operazioni DVB per lo spazio utente, la gestione degli errori del tuner
+e il rilascio del microcodice.
+https://github.com/torvalds/linux/tree/v6.12/drivers/media/dvb-frontends
+
+Sequenze USB e comandi di sintonia basati sui driver Linux em28xx e xc2028.
+Vedere i file originali per i crediti degli autori, tra cui Mauro Carvalho
+Chehab, Michel Ludwig e il gruppo di sviluppo Linux Media.
+https://github.com/torvalds/linux/tree/master/drivers/media/usb/em28xx
+https://github.com/torvalds/linux/blob/v6.12/drivers/media/tuners/xc2028.c
+
+libusb 1.0.29, LGPL-2.1 o successiva. Il sorgente e gli script di compilazione
+sono disponibili su https://github.com/libusb/libusb/releases/tag/v1.0.29
+L'archivio Windows contiene la DLL di libusb, il relativo archivio dei
+sorgenti e la licenza LGPL. La DLL è sostituibile.
+libVLC e moduli VLC 3 di VideoLAN e rispettivi autori, installati a parte
+su Windows e incorporati nella compilazione locale su macOS.
+https://www.videolan.org/vlc/download-sources.html
+https://download.videolan.org/pub/videolan/vlc/3.0.24/
+
+Firmware binari XC3028 v2.7 e DRXD A2/B1 ottenuti dal repository
+https://github.com/LibreELEC/dvb-firmware/tree/90261ae2934329f6ca84dd6c72d10d0777bf4b0e/firmware
+I diritti dei firmware restano ai rispettivi titolari. La licenza del
+codice non concede diritti di ridistribuzione sui firmware. I file .fw non sono
+inclusi nel repository o nel pacchetto Windows.

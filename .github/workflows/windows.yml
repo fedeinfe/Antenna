@@ -1,0 +1,24 @@
+name: Windows x64
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Build, test WinForms, firmware checks and DVB playback
+        shell: pwsh
+        run: ./windows/build.ps1 -Test
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: Antenna-Windows-x64
+          path: build/Antenna-Windows-x64.zip
+          if-no-files-found: error
