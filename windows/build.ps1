@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-param([switch]$Test, [ValidateSet('All','Build','Firmware','Media','Playback')][string]$Stage = 'All')
+param([switch]$Test, [ValidateSet('All','Build','Dependencies','Compile','Package','Firmware','Media','Playback')][string]$Stage = 'All')
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $build = Join-Path $PWD 'build'
@@ -30,21 +30,32 @@ $csc = (& $vswhere -latest -products '*' -find 'MSBuild\**\Bin\Roslyn\csc.exe' |
 if (!$csc) { throw 'Install Visual Studio Build Tools with .NET desktop tools.' }
 $src = (Get-ChildItem windows/*.cs).FullName
 $flags = @('/nologo','/platform:x64','/optimize+','/codepage:65001','/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Core.dll')
-if ($Stage -in 'All','Build') {
+if ($Stage -in 'All','Build','Dependencies') {
     $base = 'https://github.com/libusb/libusb/releases/download/v1.0.29'
     Get-Verified "$base/libusb-1.0.29.7z" "$dep/usb.7z" '964a38152ca9a104cd00ec8d2f0617b89cd814f9b635e29763c68563d951521d'
     Get-Verified "$base/libusb-1.0.29.tar.bz2" "$dist/libusb-1.0.29.tar.bz2" '5977fc950f8d1395ccea9bd48c06b3f808fd3c2c961b44b0c2e6e29fc3a70a85'
-    & 7z x -y "-o$dep/usb" "$dep/usb.7z" | Out-Null
+    Write-Host "Extracting USB binaries"
+    & 7z.exe x -y -bd "-o$dep/usb" "$dep/usb.7z"
     Assert-Exit 'libusb'
-    & tar.exe -xf "$dist/libusb-1.0.29.tar.bz2" -C $dep libusb-1.0.29/COPYING
+    & 7z.exe x -y -bd "-o$dep" "$dist/libusb-1.0.29.tar.bz2"
+    Assert-Exit 'libusb sources'
+    & 7z.exe x -y -bd "-o$dep" "$dep/libusb-1.0.29.tar" libusb-1.0.29/COPYING
     Assert-Exit 'LGPL'
     Copy-Item "$dep/libusb-1.0.29/COPYING" "$dist/COPYING.libusb.txt"
     Copy-Item "$dep/usb/MinGW64/dll/libusb-1.0.dll" $dist
     Copy-Item LICENSE,NOTICE.txt,README.md $dist
+}
+if ($Stage -in 'All','Build','Compile') {
+    Write-Host "Native compiler $compiler"
+    & $compiler --version
     & $compiler @common @driver "$dep/usb/MinGW64/static/libusb-1.0.dll.a" -lbcrypt -o "$dist/tuner.exe"
     Assert-Exit 'tuner.exe'
+    Write-Host "WinForms compiler $csc"
     & $csc @flags /target:winexe /win32icon:windows/Antenna.ico "/out:$dist/Antenna.exe" @src
     Assert-Exit 'Antenna.exe'
+}
+if ($Stage -in 'All','Build','Package') {
+    Write-Host 'Packaging Windows release'
     $names = @('Antenna.exe','tuner.exe','libusb-1.0.dll','libusb-1.0.29.tar.bz2','LICENSE','NOTICE.txt','README.md','COPYING.libusb.txt')
     $files = $names | ForEach-Object {Join-Path $dist $_}
     Compress-Archive -Path $files -DestinationPath "$build/Antenna-Windows-x64.zip" -Force

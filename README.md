@@ -43,7 +43,7 @@ Premi **Sintonizza canali** e scegli un nome dall’elenco. Usa ⌘F per cercare
 
 ## Compilazione e test Windows
 
-Servono Visual Studio Build Tools con gli strumenti desktop .NET Framework, GCC MinGW-w64 x64, 7-Zip, curl e tar nel PATH. Esegui il comando da PowerShell nella cartella del progetto.
+Servono Visual Studio Build Tools con gli strumenti desktop .NET Framework, GCC MinGW-w64 x64, 7-Zip e curl nel PATH. Esegui il comando da PowerShell nella cartella del progetto.
 
 ```powershell
 ./windows/build.ps1 -Test

@@ -14,8 +14,15 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+      - name: Prepare libusb and its source
+        timeout-minutes: 2
+        run: ./windows/build.ps1 -Stage Dependencies
       - name: Compile x64 receiver and WinForms application
-        run: ./windows/build.ps1 -Stage Build
+        timeout-minutes: 2
+        run: ./windows/build.ps1 -Stage Compile
+      - name: Package portable binaries
+        timeout-minutes: 1
+        run: ./windows/build.ps1 -Stage Package
       - name: Check firmware validation in the native executable
         run: ./windows/build.ps1 -Test -Stage Firmware
       - name: Generate MPEG-TS and scan its DVB tables
